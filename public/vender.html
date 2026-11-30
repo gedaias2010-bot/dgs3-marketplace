@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vender — Dgs3</title>
+  <link rel="icon" href="/logo.jpg" type="image/jpeg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <main id="main">
+    <p class="muted">Carregando...</p>
+  </main>
+
+  <div id="footer"></div>
+
+  <script src="/app.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var main = document.getElementById('main');
+    var me = null;
+    var myProducts = [];
+    var sales = [];
+    var statusLabels = {};
+    var editingId = null;
+    var categories = [];
+
+    var PAYMENT_LABELS = { pix_simulado: 'Pix (simulado)', cartao_simulado: 'Cartão (simulado)', boleto_simulado: 'Boleto (simulado)' };
+
+    function esc(s) { return Dgs3.escapeHtml(s); }
+
+    // ---------- não logado ----------
+    function renderLoginRequired() {
+      main.innerHTML =
+        '<h1 class="page-title">Vender na Dgs3</h1>' +
+        '<div class="form-card">' +
+          '<p>Faça login ou crie uma conta grátis para anunciar suas roupas.</p>' +
+          '<a class="btn btn-primary" href="/entrar.html?next=' + encodeURIComponent('/vender.html') + '">Entrar</a> ' +
+          '<a class="btn btn-outline" href="/entrar.html?tab=register&next=' + encodeURIComponent('/vender.html') + '">Criar conta</a>' +
+        '</div>';
+    }
+
+    // ---------- virar vendedor ----------
+    function renderBecomeSeller() {
+      main.innerHTML =
+        '<h1 class="page-title">Sua loja na Dgs3</h1>' +
+        '<p class="page-subtitle">Você está logado como ' + esc(me.name) + '. Crie sua loja de vendedor — é grátis.</p>' +
+        '<form class="form-card" id="seller-form">' +
+          '<div id="seller-msg"></div>' +
+          '<div class="field"><label for="storeName">Nome da sua loja/marca *</label><input type="text" id="storeName" required minlength="2" placeholder="Ex.: ' + esc(me.name) + '"></div>' +
+          '<div class="field"><label for="storeDesc">Descrição da loja</label><textarea id="storeDesc" placeholder="Conte um pouco sobre sua marca, tamanhos, estilo..."></textarea></div>' +
+          '<button class="btn btn-primary" type="submit">Criar minha loja</button>' +
+        '</form>';
+      document.getElementById('seller-form').addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        try {
+          var data = await Dgs3.api('/api/me/seller', { method: 'POST', body: {
+            storeName: document.getElementById('storeName').value.trim(),
+            description: document.getElementById('storeDesc').value.trim(),
+          }});
+          me = data.user; Dgs3.setUser(me); Dgs3.renderNavbar();
+          renderSeller();
+        } catch (err) {
+          document.getElementById('seller-msg').innerHTML = '<div class="alert alert-error">' + esc(err.message) + '</div>';
+        }
+      });
+    }
+
+    // ---------- área do vendedor ----------
+    function renderSeller() {
+      main.innerHTML =
+        '<h1 class="page-title">' + esc(me.seller.storeName) + '</h1>' +
+        '<p class="page-subtitle">Loja de <strong>' + esc(me.name) + '</strong>' + (me.seller.description ? ' · ' + esc(me.seller.description) : '') + '</p>' +
+        '<div class="tabs">' +
+          '<div class="tab active" data-tab="novo">Novo anúncio</div>' +
+          '<div class="tab" data-tab="meus">Meus anúncios <span class="badge" id="count-mine">0</span></div>' +
+          '<div class="tab" data-tab="pedidos">Pedidos recebidos <span class="badge" id="count-sales">0</span></div>' +
+        '</div>' +
+
+        // --- Novo anúncio ---
+        '<div class="tab-panel active" id="panel-novo">' +
+          '<form class="form-card wide" id="product-form">' +
+            '<h2 style="margin-top:0" id="form-title">Novo anúncio</h2>' +
+            '<div id="product-msg"></div>' +
+            '<div class="field"><label for="p-title">Título *</label><input type="text" id="p-title" required minlength="3" maxlength="120" placeholder="Ex.: Camiseta básica algodão"></div>' +
+            '<div class="field"><label for="p-desc">Descrição</label><textarea id="p-desc" maxlength="4000" placeholder="Tecido, tamanhos, marca, condição..."></textarea></div>' +
+            '<div class="form-row">' +
+              '<div class="field"><label for="p-category">Categoria *</label><select id="p-category"></select></div>' +
+              '<div class="field"><label for="p-condition">Condição *</label><select id="p-condition"><option value="novo">Novo</option><option value="usado">Usado</option></select></div>' +
+            '</div>' +
+            '<div class="form-row">' +
+              '<div class="field"><label for="p-price">Preço (R$) *</label><input type="text" id="p-price" required placeholder="59,90"><div class="hint">Vírgula ou ponto. Ex.: 59,90</div></div>' +
+              '<div class="field"><label for="p-stock">Quantidade em estoque *</label><input type="number" id="p-stock" required min="0" step="1" value="1"></div>' +
+            '</div>' +
+            '<div class="field"><label for="p-image">URL da imagem (opcional)</label><input type="text" id="p-image" placeholder="https://... ou /img/arquivo.png"><div class="hint">Sem imagem, mostramos um espaço reservado. Não hospedamos uploads neste MVP.</div></div>' +
+            '<div class="field"><label for="p-colors">Cores disponíveis (opcional)</label><input type="text" id="p-colors" placeholder="Ex.: Preto, Branco, Azul"><div class="hint">Separe por vírgula. Quem compra escolhe a cor. Estoque continua por produto.</div></div>' +
+            '<div style="display:flex;gap:10px">' +
+              '<button class="btn btn-primary" type="submit" id="save-product">Publicar anúncio</button>' +
+              '<button class="btn btn-outline" type="button" id="cancel-edit" hidden>Cancelar edição</button>' +
+            '</div>' +
+          '</form>' +
+        '</div>' +
+
+        // --- Meus anúncios ---
+        '<div class="tab-panel" id="panel-meus"><div id="my-products"></div></div>' +
+
+        // --- Pedidos recebidos ---
+        '<div class="tab-panel" id="panel-pedidos"><div id="sales"></div></div>';
+
+      // tabs
+      main.querySelectorAll('.tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          main.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
+          main.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('active'); });
+          tab.classList.add('active');
+          document.getElementById('panel-' + tab.getAttribute('data-tab')).classList.add('active');
+        });
+      });
+
+      // categorias
+      document.getElementById('p-category').innerHTML = categories.map(function (c) {
+        return '<option value="' + c.id + '">' + esc(c.name) + '</option>';
+      }).join('');
+
+      document.getElementById('product-form').addEventListener('submit', onSaveProduct);
+      document.getElementById('cancel-edit').addEventListener('click', cancelEdit);
+
+      loadMyProducts();
+      loadSales();
+    }
+
+    function switchTab(name) {
+      var tab = main.querySelector('.tab[data-tab="' + name + '"]');
+      if (tab) tab.click();
+    }
+
+    // ---------- meus anúncios ----------
+    async function loadMyProducts() {
+      var data = await Dgs3.api('/api/my/products');
+      myProducts = data.products;
+      renderMyProducts();
+      var el = document.getElementById('count-mine');
+      if (el) el.textContent = String(myProducts.length);
+    }
+
+    function renderMyProducts() {
+      var box = document.getElementById('my-products');
+      if (!myProducts.length) {
+        box.innerHTML = '<div class="empty-state"><span class="emoji">📦</span>Você ainda não tem anúncios. Use a aba <strong>Novo anúncio</strong>.</div>';
+        return;
+      }
+      box.innerHTML =
+        '<table class="data"><thead><tr><th>Anúncio</th><th>Categoria</th><th>Preço</th><th>Estoque</th><th>Ações</th></tr></thead><tbody>' +
+        myProducts.map(function (p) {
+          var cat = categories.find(function (c) { return c.id === p.category; });
+          return '<tr>' +
+            '<td><a href="/produto.html?id=' + encodeURIComponent(p.id) + '">' + esc(p.title) + '</a><div class="muted small">' + (p.condition === 'usado' ? 'Usado' : 'Novo') + '</div></td>' +
+            '<td>' + esc(cat ? cat.name : p.category) + '</td>' +
+            '<td>' + esc(p.priceFormatted) + '</td>' +
+            '<td>' + p.stock + '</td>' +
+            '<td style="white-space:nowrap">' +
+              '<button class="btn btn-outline btn-sm" data-edit="' + p.id + '">Editar</button> ' +
+              '<button class="btn btn-danger btn-sm" data-del="' + p.id + '">Remover</button>' +
+            '</td>' +
+          '</tr>';
+        }).join('') + '</tbody></table>';
+
+      box.querySelectorAll('[data-edit]').forEach(function (btn) {
+        btn.addEventListener('click', function () { startEdit(btn.getAttribute('data-edit')); });
+      });
+      box.querySelectorAll('[data-del]').forEach(function (btn) {
+        btn.addEventListener('click', function () { onDelete(btn.getAttribute('data-del')); });
+      });
+    }
+
+    // ---------- formulário ----------
+    function startEdit(id) {
+      var p = myProducts.find(function (x) { return x.id === id; });
+      if (!p) return;
+      editingId = id;
+      document.getElementById('form-title').textContent = 'Editar anúncio';
+      document.getElementById('save-product').textContent = 'Salvar alterações';
+      document.getElementById('cancel-edit').hidden = false;
+      document.getElementById('p-title').value = p.title;
+      document.getElementById('p-desc').value = p.description || '';
+      document.getElementById('p-category').value = p.category;
+      document.getElementById('p-condition').value = p.condition;
+      document.getElementById('p-price').value = (p.price / 100).toFixed(2).replace('.', ',');
+      document.getElementById('p-stock').value = p.stock;
+      document.getElementById('p-image').value = p.imageUrl || '';
+      document.getElementById('p-colors').value = (p.colors || []).join(', ');
+      switchTab('novo');
+      document.getElementById('product-form').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function cancelEdit() {
+      editingId = null;
+      document.getElementById('form-title').textContent = 'Novo anúncio';
+      document.getElementById('save-product').textContent = 'Publicar anúncio';
+      document.getElementById('cancel-edit').hidden = true;
+      document.getElementById('product-form').reset();
+      document.getElementById('p-stock').value = '1';
+      document.getElementById('p-colors').value = '';
+    }
+
+    async function onSaveProduct(ev) {
+      ev.preventDefault();
+      var msgBox = document.getElementById('product-msg');
+      msgBox.innerHTML = '';
+      var body = {
+        title: document.getElementById('p-title').value.trim(),
+        description: document.getElementById('p-desc').value.trim(),
+        category: document.getElementById('p-category').value,
+        condition: document.getElementById('p-condition').value,
+        price: document.getElementById('p-price').value.trim(),
+        stock: document.getElementById('p-stock').value,
+        imageUrl: document.getElementById('p-image').value.trim(),
+        colors: document.getElementById('p-colors').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean),
+      };
+      try {
+        if (editingId) {
+          await Dgs3.api('/api/products/' + encodeURIComponent(editingId), { method: 'PUT', body: body });
+          Dgs3.toast('Anúncio atualizado!');
+        } else {
+          await Dgs3.api('/api/products', { method: 'POST', body: body });
+          Dgs3.toast('Anúncio publicado!');
+        }
+        cancelEdit();
+        await loadMyProducts();
+        switchTab('meus');
+      } catch (err) {
+        msgBox.innerHTML = '<div class="alert alert-error">' + esc(err.message) + '</div>';
+      }
+    }
+
+    async function onDelete(id) {
+      var p = myProducts.find(function (x) { return x.id === id; });
+      if (!confirm('Remover o anúncio "' + (p ? p.title : '') + '"? Esta ação não pode ser desfeita.')) return;
+      try {
+        await Dgs3.api('/api/products/' + encodeURIComponent(id), { method: 'DELETE' });
+        Dgs3.toast('Anúncio removido.');
+        await loadMyProducts();
+      } catch (err) { Dgs3.toast(err.message); }
+    }
+
+    // ---------- pedidos recebidos ----------
+    async function loadSales() {
+      var data = await Dgs3.api('/api/my/sales');
+      sales = data.orders;
+      statusLabels = data.statusLabels || {};
+      renderSales();
+      var el = document.getElementById('count-sales');
+      if (el) el.textContent = String(sales.length);
+    }
+
+    function renderSales() {
+      var box = document.getElementById('sales');
+      if (!sales.length) {
+        box.innerHTML = '<div class="empty-state"><span class="emoji">🧾</span>Nenhum pedido recebido ainda.</div>';
+        return;
+      }
+      box.innerHTML = sales.map(function (o) {
+        var myItemsTotal = o.items.reduce(function (n, i) { return n + i.price * i.qty; }, 0);
+        return '<div class="order-card">' +
+          '<div class="order-head">' +
+            '<div><span class="order-number">' + esc(o.orderNumber) + '</span> <span class="muted small">' + new Date(o.createdAt).toLocaleString('pt-BR') + '</span></div>' +
+            '<span class="tag tag-accent">' + esc(statusLabels[o.status] || o.status) + '</span>' +
+          '</div>' +
+          '<div class="muted small">Comprador: ' + esc(o.buyerName) + ' · ' + esc(o.buyerEmail) + (o.buyerPhone ? ' · ' + esc(o.buyerPhone) : '') + '</div>' +
+          (o.shippingAddress ? '<div class="muted small">Entrega: ' + esc(o.shippingAddress) + '</div>' : '<div class="muted small">Retirada / combinar com comprador</div>') +
+          '<div style="margin:8px 0">' +
+            o.items.map(function (i) { return '<div class="order-item-row"><span>' + i.qty + 'x ' + esc(i.title) + (i.color ? ' · Cor: ' + esc(i.color) : '') + '</span><span>' + esc(Dgs3.formatBRL(i.price * i.qty)) + '</span></div>'; }).join('') +
+          '</div>' +
+          '<div class="summary-total summary-row"><span>Seu total neste pedido</span><span>' + esc(Dgs3.formatBRL(myItemsTotal)) + '</span></div>' +
+          '<div class="muted small">Pagamento: ' + esc(PAYMENT_LABELS[o.paymentMethod] || o.paymentMethod) + ' (simulado)</div>' +
+          '<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+            '<label class="small"><strong>Status:</strong></label>' +
+            '<select data-status="' + o.id + '">' +
+              Object.keys(statusLabels).map(function (k) { return '<option value="' + k + '"' + (k === o.status ? ' selected' : '') + '>' + esc(statusLabels[k]) + '</option>'; }).join('') +
+            '</select>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      box.querySelectorAll('[data-status]').forEach(function (sel) {
+        sel.addEventListener('change', async function () {
+          try {
+            await Dgs3.api('/api/orders/' + encodeURIComponent(sel.getAttribute('data-status')) + '/status', { method: 'PUT', body: { status: sel.value } });
+            Dgs3.toast('Status atualizado.');
+            await loadSales();
+          } catch (err) { Dgs3.toast(err.message); }
+        });
+      });
+    }
+
+    // ---------- init ----------
+    async function init() {
+      if (!Dgs3.isLoggedIn()) { renderLoginRequired(); return; }
+      try {
+        var data = await Dgs3.api('/api/me');
+        me = data.user;
+        Dgs3.setUser(me);
+      } catch (err) {
+        Dgs3.setToken(null); Dgs3.setUser(null); renderLoginRequired(); return;
+      }
+      var cfg = await Dgs3.api('/api/config');
+      categories = cfg.categories;
+      if (!me.seller) renderBecomeSeller(); else renderSeller();
+    }
+
+    document.addEventListener('DOMContentLoaded', function () { init().catch(function (err) { main.innerHTML = '<div class="alert alert-error">' + esc(err.message) + '</div>'; }); });
+  })();
+  </script>
+</body>
+</html>

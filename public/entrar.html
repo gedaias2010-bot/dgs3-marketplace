@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Entrar — Dgs3</title>
+  <link rel="icon" href="/logo.jpg" type="image/jpeg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <main>
+    <h1 class="page-title">Entrar na Dgs3</h1>
+    <p class="page-subtitle">Entre na sua conta ou crie uma nova. Quem quiser vender vira vendedor depois — grátis.</p>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="login">Entrar</div>
+      <div class="tab" data-tab="register">Criar conta</div>
+    </div>
+
+    <div class="form-card">
+      <div id="msg"></div>
+
+      <div class="tab-panel active" id="panel-login">
+        <form id="login-form">
+          <div class="field"><label for="login-email">E-mail</label><input type="email" id="login-email" required autocomplete="email"></div>
+          <div class="field"><label for="login-password">Senha</label><input type="password" id="login-password" required autocomplete="current-password"></div>
+          <button class="btn btn-primary btn-block" type="submit">Entrar</button>
+        </form>
+      </div>
+
+      <div class="tab-panel" id="panel-register">
+        <form id="register-form">
+          <div class="field"><label for="reg-name">Nome</label><input type="text" id="reg-name" required minlength="2" autocomplete="name"></div>
+          <div class="field"><label for="reg-email">E-mail</label><input type="email" id="reg-email" required autocomplete="email"></div>
+          <div class="field"><label for="reg-password">Senha (mínimo 6 caracteres)</label><input type="password" id="reg-password" required minlength="6" autocomplete="new-password"></div>
+          <button class="btn btn-primary btn-block" type="submit">Criar conta</button>
+        </form>
+      </div>
+
+      <p class="muted small text-center" style="margin-top:16px">
+        Conta de vendedor demo: <strong>vendedor@dgs3.local</strong> / <strong>demo1234</strong>
+      </p>
+    </div>
+  </main>
+
+  <div id="footer"></div>
+
+  <script src="/app.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var params = new URLSearchParams(location.search);
+    var next = params.get('next') || '/';
+
+    function msg(html) { document.getElementById('msg').innerHTML = html; }
+
+    document.querySelectorAll('.tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
+        document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('active'); });
+        tab.classList.add('active');
+        document.getElementById('panel-' + tab.getAttribute('data-tab')).classList.add('active');
+        msg('');
+      });
+    });
+
+    function onSuccess(data) {
+      Dgs3.setToken(data.token);
+      Dgs3.setUser(data.user);
+      Dgs3.renderNavbar();
+      location.href = next;
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      msg('');
+      try {
+        var data = await Dgs3.api('/api/login', { method: 'POST', body: {
+          email: document.getElementById('login-email').value.trim(),
+          password: document.getElementById('login-password').value,
+        }});
+        onSuccess(data);
+      } catch (err) { msg('<div class="alert alert-error">' + Dgs3.escapeHtml(err.message) + '</div>'); }
+    });
+
+    document.getElementById('register-form').addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      msg('');
+      try {
+        var data = await Dgs3.api('/api/register', { method: 'POST', body: {
+          name: document.getElementById('reg-name').value.trim(),
+          email: document.getElementById('reg-email').value.trim(),
+          password: document.getElementById('reg-password').value,
+        }});
+        onSuccess(data);
+      } catch (err) { msg('<div class="alert alert-error">' + Dgs3.escapeHtml(err.message) + '</div>'); }
+    });
+
+    document.addEventListener('DOMContentLoaded', function () {
+      if (params.get('tab') === 'register') {
+        document.querySelector('.tab[data-tab="register"]').click();
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

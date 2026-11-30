@@ -1,0 +1,15 @@
+{
+  "name": "dgs3-marketplace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Marketplace de roupas com marca Dgs3 - MVP funcional (Node.js puro, sem dependências).",
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED"
+}

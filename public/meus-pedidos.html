@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meus pedidos — Dgs3</title>
+  <link rel="icon" href="/logo.jpg" type="image/jpeg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <main>
+    <h1 class="page-title">Meus pedidos</h1>
+    <p class="page-subtitle">Pedidos que você fez como comprador. <span class="muted">(Pagamento simulado.)</span></p>
+    <div id="orders"></div>
+  </main>
+
+  <div id="footer"></div>
+
+  <script src="/app.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    function esc(s) { return Dgs3.escapeHtml(s); }
+
+    var STATUS_LABELS = {
+      confirmado: 'Confirmado (pagamento simulado)',
+      em_preparacao: 'Em preparação',
+      enviado: 'Enviado',
+      entregue: 'Entregue',
+      cancelado: 'Cancelado',
+    };
+
+    async function init() {
+      var box = document.getElementById('orders');
+      if (!Dgs3.isLoggedIn()) {
+        box.innerHTML = '<div class="form-card"><p>Entre na sua conta para ver seus pedidos.</p><a class="btn btn-primary" href="/entrar.html?next=' + encodeURIComponent('/meus-pedidos.html') + '">Entrar</a></div>';
+        return;
+      }
+      var data = await Dgs3.api('/api/my/orders');
+      var orders = data.orders;
+      if (!orders.length) {
+        box.innerHTML = '<div class="empty-state"><span class="emoji">🧾</span>Você ainda não fez pedidos. <a class="btn btn-primary" style="margin-top:12px" href="/">Ver produtos</a></div>';
+        return;
+      }
+      box.innerHTML = orders.map(function (o) {
+        return '<div class="order-card">' +
+          '<div class="order-head">' +
+            '<div><span class="order-number">' + esc(o.orderNumber) + '</span> <span class="muted small">' + new Date(o.createdAt).toLocaleString('pt-BR') + '</span></div>' +
+            '<span class="tag tag-accent">' + esc(STATUS_LABELS[o.status] || o.status) + '</span>' +
+          '</div>' +
+          '<div style="margin:8px 0">' +
+            o.items.map(function (i) { return '<div class="order-item-row"><span>' + i.qty + 'x ' + esc(i.title) + (i.color ? ' · Cor: ' + esc(i.color) : '') + ' <span class="muted">· ' + esc(i.sellerName) + '</span></span><span>' + esc(Dgs3.formatBRL(i.price * i.qty)) + '</span></div>'; }).join('') +
+          '</div>' +
+          '<div class="summary-total summary-row"><span>Total</span><span>' + esc(o.totalFormatted || Dgs3.formatBRL(o.total)) + '</span></div>' +
+          '<div class="muted small">Pagamento: ' + esc(o.paymentMethod) + ' (simulado) · Entrega: ' + (o.shippingMethod === 'envio_padrao' ? 'envio' : 'retirada') + '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', function () { init().catch(function (err) { Dgs3.toast(err.message); }); });
+  })();
+  </script>
+</body>
+</html>

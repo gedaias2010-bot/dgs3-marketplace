@@ -1,0 +1,18 @@
+# dependências
+node_modules/
+
+# ambiente / segredos
+.env
+.env.*
+!.env.example
+
+# banco local gerado em runtime
+data/db.json
+data/*.tmp
+data/db.json.tmp
+
+# logs / temporários
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

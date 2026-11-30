@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carrinho — Dgs3</title>
+  <link rel="icon" href="/logo.jpg" type="image/jpeg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <main>
+    <h1 class="page-title">Seu carrinho</h1>
+    <p class="page-subtitle">Revise os itens e finalize seu pedido.</p>
+    <div id="notice"></div>
+
+    <div id="cart-view"></div>
+  </main>
+
+  <div id="footer"></div>
+
+  <script src="/app.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var PAYMENT_LABELS = { pix_simulado: 'Pix (simulado)', cartao_simulado: 'Cartão de crédito (simulado)', boleto_simulado: 'Boleto (simulado)' };
+
+    function renderCart() {
+      var view = document.getElementById('cart-view');
+      var cart = Dgs3.getCart();
+
+      if (!cart.length) {
+        view.innerHTML = '<div class="empty-state"><span class="emoji">🛒</span>Seu carrinho está vazio.<br><a class="btn btn-primary" style="margin-top:12px" href="/">Ver produtos</a></div>';
+        return;
+      }
+
+      var itemsHtml = cart.map(function (i) {
+        var thumb = i.imageUrl
+          ? '<img src="' + Dgs3.escapeHtml(i.imageUrl) + '" alt="">'
+          : '<div class="thumb-placeholder" style="width:100%;height:100%;font-size:1.1rem;background:#dbe3ec;color:#14395b">' + Dgs3.escapeHtml(Dgs3.initials(i.title)) + '</div>';
+        return '<div class="cart-item">' +
+          '<div class="cart-thumb">' + thumb + '</div>' +
+          '<div>' +
+            '<div class="cart-item-title">' + Dgs3.escapeHtml(i.title) + '</div>' +
+            (i.color ? '<div class="cart-item-seller">Cor: <strong>' + Dgs3.escapeHtml(i.color) + '</strong></div>' : '') +
+            '<div class="cart-item-seller">' + Dgs3.escapeHtml(i.sellerName || '') + '</div>' +
+            '<div class="cart-item-seller">' + Dgs3.escapeHtml(Dgs3.formatBRL(i.price)) + ' cada</div>' +
+          '</div>' +
+          '<div class="qty-row" style="margin:0">' +
+            '<button class="btn btn-outline btn-sm" data-act="dec" data-key="' + Dgs3.escapeHtml(itemKey(i)) + '">−</button>' +
+            '<input type="number" min="1" value="' + i.qty + '" data-act="qty" data-key="' + Dgs3.escapeHtml(itemKey(i)) + '" style="width:64px">' +
+            '<button class="btn btn-outline btn-sm" data-act="inc" data-key="' + Dgs3.escapeHtml(itemKey(i)) + '">+</button>' +
+          '</div>' +
+          '<div class="cart-item-price">' + Dgs3.escapeHtml(Dgs3.formatBRL(i.price * i.qty)) + '</div>' +
+          '<button class="btn btn-danger btn-sm" data-act="rm" data-key="' + Dgs3.escapeHtml(itemKey(i)) + '" title="Remover">Remover</button>' +
+        '</div>';
+      }).join('');
+
+      view.innerHTML =
+        '<div class="cart-layout">' +
+          '<div>' + itemsHtml + '</div>' +
+          '<aside class="summary-card" id="summary"></aside>' +
+        '</div>' +
+        '<section class="section form-card wide" id="checkout">' +
+          '<h2 style="margin-top:0">Finalizar pedido</h2>' +
+          '<div class="alert alert-info">💳 <strong>Pagamento simulado:</strong> nenhuma cobrança real será feita. Esta é uma demonstração do fluxo.</div>' +
+          '<div id="checkout-error"></div>' +
+          '<form id="checkout-form">' +
+            '<div class="form-row">' +
+              '<div class="field"><label for="buyerName">Nome *</label><input type="text" id="buyerName" required></div>' +
+              '<div class="field"><label for="buyerEmail">E-mail *</label><input type="email" id="buyerEmail" required></div>' +
+            '</div>' +
+            '<div class="form-row">' +
+              '<div class="field"><label for="buyerPhone">Telefone</label><input type="text" id="buyerPhone" placeholder="(11) 99999-9999"></div>' +
+              '<div class="field"><label for="shippingMethod">Entrega *</label>' +
+                '<select id="shippingMethod"><option value="retirada">Retirada (combinar com vendedor)</option><option value="envio_padrao">Envio (endereço)</option></select></div>' +
+            '</div>' +
+            '<div class="field" id="address-field" hidden><label for="shippingAddress">Endereço de entrega *</label><textarea id="shippingAddress" placeholder="Rua, número, bairro, cidade, CEP"></textarea></div>' +
+            '<div class="form-row">' +
+              '<div class="field"><label for="paymentMethod">Pagamento (simulado) *</label>' +
+                '<select id="paymentMethod">' +
+                  '<option value="pix_simulado">Pix (simulado)</option>' +
+                  '<option value="cartao_simulado">Cartão de crédito (simulado)</option>' +
+                  '<option value="boleto_simulado">Boleto (simulado)</option>' +
+                '</select></div>' +
+              '<div class="field"><label for="note">Observação</label><input type="text" id="note" placeholder="Opcional"></div>' +
+            '</div>' +
+            '<button class="btn btn-accent btn-block" type="submit" id="submit-order">Finalizar pedido (simulado)</button>' +
+          '</form>' +
+        '</section>';
+
+      renderSummary();
+
+      view.querySelectorAll('[data-act]').forEach(function (el) {
+        el.addEventListener('click', onItemAction);
+        el.addEventListener('change', onItemAction);
+      });
+      document.getElementById('shippingMethod').addEventListener('change', function () {
+        document.getElementById('address-field').hidden = this.value !== 'envio_padrao';
+      });
+      document.getElementById('checkout-form').addEventListener('submit', onCheckout);
+
+      // pré-preenche dados do usuário logado
+      var user = Dgs3.getUser();
+      if (user) {
+        if (document.getElementById('buyerName') && !document.getElementById('buyerName').value) document.getElementById('buyerName').value = user.name || '';
+        if (document.getElementById('buyerEmail') && !document.getElementById('buyerEmail').value) document.getElementById('buyerEmail').value = user.email || '';
+      }
+    }
+
+    function renderSummary() {
+      var cart = Dgs3.getCart();
+      var total = Dgs3.cartTotal();
+      var count = cart.reduce(function (n, i) { return n + i.qty; }, 0);
+      document.getElementById('summary').innerHTML =
+        '<h3 style="margin-top:0">Resumo</h3>' +
+        '<div class="summary-row"><span>Itens</span><span>' + count + '</span></div>' +
+        '<div class="summary-row"><span>Frete</span><span class="muted">a combinar / simulado</span></div>' +
+        '<div class="summary-total summary-row"><span>Total</span><span>' + Dgs3.escapeHtml(Dgs3.formatBRL(total)) + '</span></div>';
+    }
+
+    function itemKey(i) { return i.key || (i.productId + '|' + (i.color || '')); }
+
+    function onItemAction(ev) {
+      var act = ev.currentTarget.getAttribute('data-act');
+      var key = ev.currentTarget.getAttribute('data-key');
+      var cart = Dgs3.getCart();
+      var item = cart.find(function (i) { return itemKey(i) === key; });
+      if (!item) return;
+      if (act === 'rm') { Dgs3.removeFromCart(key); renderCart(); return; }
+      if (ev.type === 'click' && act === 'dec') { Dgs3.setCartQty(key, item.qty - 1); renderCart(); return; }
+      if (ev.type === 'click' && act === 'inc') { Dgs3.setCartQty(key, item.qty + 1); renderCart(); return; }
+      if (act === 'qty' && ev.type === 'change') { Dgs3.setCartQty(key, ev.currentTarget.value); renderCart(); return; }
+    }
+
+    async function onCheckout(ev) {
+      ev.preventDefault();
+      var errBox = document.getElementById('checkout-error');
+      errBox.innerHTML = '';
+      var btn = document.getElementById('submit-order');
+      btn.disabled = true;
+      var cart = Dgs3.getCart();
+      var payload = {
+        buyerName: document.getElementById('buyerName').value.trim(),
+        buyerEmail: document.getElementById('buyerEmail').value.trim(),
+        buyerPhone: document.getElementById('buyerPhone').value.trim(),
+        shippingMethod: document.getElementById('shippingMethod').value,
+        shippingAddress: document.getElementById('shippingAddress').value.trim(),
+        paymentMethod: document.getElementById('paymentMethod').value,
+        note: document.getElementById('note').value.trim(),
+        items: cart.map(function (i) { return { productId: i.productId, qty: i.qty, color: i.color || '' }; }),
+      };
+      try {
+        var data = await Dgs3.api('/api/orders', { method: 'POST', body: payload });
+        Dgs3.clearCart();
+        showConfirmation(data.order);
+      } catch (err) {
+        errBox.innerHTML = '<div class="alert alert-error">' + Dgs3.escapeHtml(err.message) + '</div>';
+        btn.disabled = false;
+      }
+    }
+
+    function showConfirmation(order) {
+      var view = document.getElementById('cart-view');
+      view.innerHTML =
+        '<div class="form-card wide">' +
+          '<div class="alert alert-success"><strong>Pedido criado!</strong> (pagamento simulado — nenhuma cobrança real)</div>' +
+          '<p>Número do pedido: <strong class="order-number">' + Dgs3.escapeHtml(order.orderNumber) + '</strong></p>' +
+          '<p>Total: <strong>' + Dgs3.escapeHtml(order.totalFormatted || Dgs3.formatBRL(order.total)) + '</strong></p>' +
+          '<p>Pagamento: ' + Dgs3.escapeHtml(PAYMENT_LABELS[order.paymentMethod] || order.paymentMethod) + '</p>' +
+          '<p>Itens: ' + order.items.map(function (i) { return Dgs3.escapeHtml(i.qty + 'x ' + i.title); }).join(', ') + '</p>' +
+          '<p class="muted">Os vendedores foram notificados. Acompanhe em <a href="/meus-pedidos.html">Meus pedidos</a> ou na área <a href="/vender.html">Vender</a>.</p>' +
+          '<a class="btn btn-primary" href="/">Continuar comprando</a> ' +
+          '<a class="btn btn-outline" href="/meus-pedidos.html">Meus pedidos</a>' +
+        '</div>';
+      Dgs3.updateCartCount();
+    }
+
+    document.addEventListener('DOMContentLoaded', renderCart);
+  })();
+  </script>
+</body>
+</html>

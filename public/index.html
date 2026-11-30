@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dgs3 — Marketplace de roupas</title>
+  <meta name="description" content="Dgs3: marketplace de roupas com a sua marca. Compre e venda com vários vendedores.">
+  <link rel="icon" href="/logo.jpg" type="image/jpeg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <main>
+    <section class="hero hero-image"></section>
+
+    <div class="category-chips" id="chips"></div>
+
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Buscar nesta página..." style="max-width:260px" aria-label="Buscar">
+      <select id="category-filter" style="max-width:220px" aria-label="Categoria"><option value="">Todas as categorias</option></select>
+      <select id="sort" style="max-width:200px" aria-label="Ordenar">
+        <option value="recentes">Mais recentes</option>
+        <option value="preco_asc">Menor preço</option>
+        <option value="preco_desc">Maior preço</option>
+        <option value="titulo">A–Z</option>
+      </select>
+      <span class="muted small" id="count"></span>
+    </div>
+
+    <div class="grid" id="products"></div>
+    <div class="empty-state" id="empty" hidden>
+      <span class="emoji">👕</span>
+      Nenhum produto encontrado.<br>Tente outra busca ou <a href="/vender.html">seja o primeiro a anunciar</a>.
+    </div>
+  </main>
+
+  <div id="footer"></div>
+
+  <script src="/app.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var params = new URLSearchParams(location.search);
+    var state = { q: params.get('q') || '', category: params.get('category') || '', sort: params.get('sort') || 'recentes' };
+    var categories = [];
+    var products = [];
+
+    function $(id) { return document.getElementById(id); }
+
+    function renderChips() {
+      var chips = [{ id: '', name: 'Todas' }].concat(categories);
+      $('chips').innerHTML = chips.map(function (c) {
+        return '<a class="chip ' + (c.id === state.category ? 'active' : '') + '" href="/' +
+          (c.id ? '?category=' + encodeURIComponent(c.id) : '') + '">' + Dgs3.escapeHtml(c.name) + '</a>';
+      }).join('');
+    }
+
+    function renderProducts() {
+      var grid = $('products');
+      if (!products.length) { grid.innerHTML = ''; $('empty').hidden = false; $('count').textContent = ''; return; }
+      $('empty').hidden = true;
+      $('count').textContent = products.length + (products.length === 1 ? ' anúncio' : ' anúncios');
+      grid.innerHTML = products.map(function (p, idx) {
+        var media = Dgs3.mediaHtml(p);
+        return '<article class="card">' +
+          '<a href="/produto.html?id=' + encodeURIComponent(p.id) + '">' + media.replace('card-media', 'card-media') + '</a>' +
+          '<div class="card-body">' +
+            '<a class="card-title" href="/produto.html?id=' + encodeURIComponent(p.id) + '">' + Dgs3.escapeHtml(p.title) + '</a>' +
+            '<div class="card-price">' + Dgs3.escapeHtml(p.priceFormatted) + '</div>' +
+            '<div class="card-meta">' + (p.condition === 'usado' ? 'Usado' : 'Novo') + ' · ' + Dgs3.escapeHtml(p.sellerName) + '</div>' +
+            '<div class="card-meta">' + (p.stock > 0 ? 'Estoque: ' + p.stock : '<strong style="color:var(--danger)">Esgotado</strong>') + '</div>' +
+            '<div class="card-actions">' +
+              (p.colors && p.colors.length
+                ? '<a class="btn btn-accent btn-block btn-sm" href="/produto.html?id=' + encodeURIComponent(p.id) + '">Escolher cor</a>'
+                : '<button class="btn btn-accent btn-block btn-sm" data-idx="' + idx + '"' + (p.stock <= 0 ? ' disabled' : '') + '>Adicionar ao carrinho</button>') +
+            '</div>' +
+          '</div>' +
+        '</article>';
+      }).join('');
+
+      grid.querySelectorAll('button[data-idx]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var p = products[Number(btn.getAttribute('data-idx'))];
+          Dgs3.addToCart(p, 1);
+          Dgs3.toast('Adicionado ao carrinho!');
+        });
+      });
+    }
+
+    async function loadProducts() {
+      var query = new URLSearchParams();
+      if (state.q) query.set('q', state.q);
+      if (state.category) query.set('category', state.category);
+      if (state.sort) query.set('sort', state.sort);
+      var data = await Dgs3.api('/api/products?' + query.toString());
+      products = data.products;
+      renderProducts();
+    }
+
+    async function init() {
+      var cfg = await Dgs3.api('/api/config');
+      categories = cfg.categories;
+      renderChips();
+      var sel = $('category-filter');
+      sel.innerHTML = '<option value="">Todas as categorias</option>' + categories.map(function (c) {
+        return '<option value="' + c.id + '">' + Dgs3.escapeHtml(c.name) + '</option>';
+      }).join('');
+      sel.value = state.category;
+      $('sort').value = state.sort;
+      $('q').value = state.q;
+
+      sel.addEventListener('change', function () { state.category = sel.value; loadProducts(); renderChips(); });
+      $('sort').addEventListener('change', function () { state.sort = $('sort').value; loadProducts(); });
+      var t;
+      $('q').addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { state.q = $('q').value.trim(); loadProducts(); }, 250); });
+
+      await loadProducts();
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      init().catch(function (err) { Dgs3.toast(err.message); });
+    });
+  })();
+  </script>
+</body>
+</html>

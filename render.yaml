@@ -1,0 +1,24 @@
+# Render Blueprint - serviço web Node grátis
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: dgs3-marketplace
+    runtime: node
+    plan: free                 # verifique limites atuais do nível grátis na Render
+    region: oregon
+    startCommand: node server.js
+    # buildCommand vazio: sem dependências para instalar
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      - key: NODE_ENV
+        value: production
+      # PORT é injetado automaticamente pela Render; o servidor usa process.env.PORT || 3000
+
+    # ⚠️ Persistência: o disco do plano grátis é EFÊMERO - data/db.json se perde ao reiniciar/redeploy.
+    # Para produção use disco persistente (paid disk) ou banco externo (Postgres).
+    # disk:
+    #   name: dgs3-data
+    #   mountPath: /app/data
+    #   sizeGB: 1

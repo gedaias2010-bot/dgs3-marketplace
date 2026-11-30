@@ -1,0 +1,21 @@
+# Opção B - Netlify Functions (scaffold; NÃO testado sem conta Netlify)
+# ATENÇÃO: Netlify Pages/Functions é serverless; NÃO roda `node server.js` persistente.
+# Persistência: Netlify Blobs ou banco externo. O app Node completo (Opção A) é mais simples.
+[build]
+  publish = "public"
+  command = ""
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

@@ -151,7 +151,7 @@
     const logged = !!getToken() && !!user;
     const authBtn = logged
       ? '<button class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.4)" onclick="Dgs3.logout()">Sair</button>'
-      : '<a class="btn btn-accent btn-sm" href="/entrar.html">Entrar</a>';
+      : '';
     const account = logged
       ? '<span class="nav-link" title="' + escapeHtml(user.email || '') + '">Olá, ' + escapeHtml((user.name || '').split(' ')[0]) + '</span>'
       : '';

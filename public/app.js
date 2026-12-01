@@ -165,6 +165,7 @@
           '<button type="submit">Buscar</button>' +
         '</form>' +
         '<div class="nav-actions">' +
+          '<a class="nav-link" href="/">Início</a>' +
           account +
           '<a class="nav-link" href="/carrinho.html">Carrinho<span class="badge" id="cart-count">0</span></a>' +
           '<a class="nav-link" href="/meus-pedidos.html">Meus pedidos</a>' +

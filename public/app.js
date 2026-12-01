@@ -186,7 +186,9 @@
     mount.innerHTML =
       '<footer class="site-footer"><div class="inner">' +
         '<span class="footer-brand">' + BRAND + '</span> — marketplace de roupas.<br>' +
-        'Versão de demonstração (MVP): <strong>pagamento simulado</strong>, nenhuma transação financeira real acontece.' +
+        'Versão de demonstração (MVP): <strong>pagamento simulado</strong>, nenhuma transação financeira real acontece.<br>' +
+        '<a href="https://www.instagram.com/dgs3_modas?fqnt=bWhlb2MxOXA0bjJ6" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;margin-top:6px">' +
+          '<img src="/img/instagram-icon.png" alt="Instagram" width="18" height="18" style="display:inline-block;vertical-align:middle">Instagram @dgs3_modas</a>' +
       '</div></footer>';
   }
 

@@ -129,6 +129,11 @@
         if (el && contact) {
           el.innerHTML = 'Contato do vendedor: <strong>' + Dgs3.escapeHtml(contact) + '</strong>';
         }
+        var ig = document.getElementById('hero-contact');
+        if (ig) {
+          ig.innerHTML += (ig.innerHTML ? ' · ' : '') +
+            '<a href="https://www.instagram.com/dgs3_modas?fqnt=bWhlb2MxOXA0bjJ6" target="_blank" rel="noopener noreferrer" style="color:#fff;text-decoration:underline">Instagram @dgs3_modas</a>';
+        }
       } catch (e) { /* sem contato */ }
     }
 

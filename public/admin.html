@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin — Dgs3</title>
+  <link rel="icon" href="/logo.jpg" type="image/jpeg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <main>
+    <h1 class="page-title">Painel admin</h1>
+    <p class="page-subtitle">Controle de pedidos e de quem pediu. <span class="muted">(Pagamento simulado.)</span></p>
+    <div id="msg"></div>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="pedidos">Pedidos</div>
+      <div class="tab" data-tab="usuarios">Usuários</div>
+      <div class="tab" data-tab="vendedores">Vendedores</div>
+    </div>
+
+    <div class="tab-panel active" id="panel-pedidos"><div id="orders"></div></div>
+    <div class="tab-panel" id="panel-usuarios"><div id="users"></div></div>
+    <div class="tab-panel" id="panel-vendedores"><div id="sellers"></div></div>
+  </main>
+
+  <div id="footer"></div>
+
+  <script src="/app.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    function esc(s) { return Dgs3.escapeHtml(s); }
+
+    document.querySelectorAll('.tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
+        document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('active'); });
+        tab.classList.add('active');
+        document.getElementById('panel-' + tab.getAttribute('data-tab')).classList.add('active');
+      });
+    });
+
+    async function init() {
+      var msg = document.getElementById('msg');
+      if (!Dgs3.isLoggedIn()) { msg.innerHTML = '<div class="form-card"><p>Entre com uma conta admin.</p><a class="btn btn-primary" href="/entrar.html?next=' + encodeURIComponent('/admin.html') + '">Entrar</a></div>'; return; }
+      try { await Dgs3.api('/api/admin/me'); } catch (e) {
+        msg.innerHTML = '<div class="alert alert-error">Sem acesso de admin. Conta logada não é admin. (Conta seed admin: <code>admin@dgs3.local</code> / <code>demo1234</code>.)</div>';
+        return;
+      }
+      loadOrders(); loadUsers(); loadSellers();
+    }
+
+    async function loadOrders() {
+      var box = document.getElementById('orders');
+      var data = await Dgs3.api('/api/admin/orders');
+      var orders = data.orders; var labels = data.statusLabels || {};
+      if (!orders.length) { box.innerHTML = '<div class="empty-state"><span class="emoji">🧾</span>Nenhum pedido.</div>'; return; }
+      box.innerHTML = orders.map(function (o) {
+        return '<div class="order-card">' +
+          '<div class="order-head"><div><span class="order-number">' + esc(o.orderNumber) + '</span> <span class="muted small">' + new Date(o.createdAt).toLocaleString('pt-BR') + '</span></div>' +
+          '<span class="tag tag-accent">' + esc(labels[o.status] || o.status) + '</span></div>' +
+          '<div class="muted small">Comprador: <strong>' + esc(o.buyerName) + '</strong> · ' + esc(o.buyerEmail) + (o.buyerPhone ? ' · ' + esc(o.buyerPhone) : '') + ' · id ' + esc(o.buyerUserId || '-') + '</div>' +
+          (o.shippingAddress ? '<div class="muted small">Entrega: ' + esc(o.shippingAddress) + '</div>' : '<div class="muted small">Retirada</div>') +
+          '<div style="margin:8px 0">' + o.items.map(function (i) { return '<div class="order-item-row"><span>' + i.qty + 'x ' + esc(i.title) + (i.color ? ' · Cor: ' + esc(i.color) : '') + ' <span class="muted">· vendedor ' + esc(i.sellerName) + '</span></span><span>' + esc(Dgs3.formatBRL(i.price * i.qty)) + '</span></div>'; }).join('') + '</div>' +
+          '<div class="summary-total summary-row"><span>Total</span><span>' + esc(o.totalFormatted || Dgs3.formatBRL(o.total)) + '</span></div>' +
+          '<div class="muted small">Pagamento: ' + esc(o.paymentMethod) + ' (simulado)</div>' +
+          '<div style="margin-top:8px"><select data-status="' + esc(o.id) + '">' + Object.keys(labels).map(function (k) { return '<option value="' + k + '"' + (k === o.status ? ' selected' : '') + '>' + esc(labels[k]) + '</option>'; }).join('') + '</select></div>' +
+        '</div>';
+      }).join('');
+      box.querySelectorAll('[data-status]').forEach(function (sel) {
+        sel.addEventListener('change', async function () { try { await Dgs3.api('/api/orders/' + encodeURIComponent(sel.getAttribute('data-status')) + '/status', { method: 'PUT', body: { status: sel.value } }); Dgs3.toast('Status atualizado.'); loadOrders(); } catch (e) { Dgs3.toast(e.message); } });
+      });
+    }
+
+    async function loadUsers() {
+      var box = document.getElementById('users');
+      var data = await Dgs3.api('/api/admin/users');
+      box.innerHTML = '<table class="data"><thead><tr><th>Nome</th><th>E-mail</th><th>Admin</th><th>Vendedor</th></tr></thead><tbody>' +
+        data.users.map(function (u) { return '<tr><td>' + esc(u.name) + '</td><td>' + esc(u.email) + '</td><td>' + (u.isAdmin ? 'sim' : 'não') + '</td><td>' + (u.seller ? esc(u.seller.storeName) : '-') + '</td></tr>'; }).join('') + '</tbody></table>';
+    }
+
+    async function loadSellers() {
+      var box = document.getElementById('sellers');
+      var data = await Dgs3.api('/api/admin/sellers');
+      if (!data.sellers.length) { box.innerHTML = '<div class="empty-state">Nenhum vendedor.</div>'; return; }
+      box.innerHTML = '<table class="data"><thead><tr><th>Loja</th><th>Dono</th><th>Contato</th></tr></thead><tbody>' +
+        data.sellers.map(function (u) { return '<tr><td>' + esc(u.seller.storeName) + '</td><td>' + esc(u.name) + '</td><td>' + esc(u.seller.contact || u.email) + '</td></tr>'; }).join('') + '</tbody></table>';
+    }
+
+    document.addEventListener('DOMContentLoaded', function () { init().catch(function (e) { Dgs3.toast(e.message); }); });
+  })();
+  </script>
+</body>
+</html>

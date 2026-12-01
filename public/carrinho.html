@@ -138,6 +138,10 @@
       ev.preventDefault();
       var errBox = document.getElementById('checkout-error');
       errBox.innerHTML = '';
+      if (!Dgs3.isLoggedIn()) {
+        errBox.innerHTML = '<div class="alert alert-error">Faça login para finalizar o pedido. <a href="/entrar.html?next=' + encodeURIComponent('/carrinho.html') + '">Entrar</a></div>';
+        return;
+      }
       var btn = document.getElementById('submit-order');
       btn.disabled = true;
       var cart = Dgs3.getCart();

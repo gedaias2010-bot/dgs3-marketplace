@@ -133,6 +133,7 @@ function publicUser(user) {
     name: user.name,
     email: user.email,
     createdAt: user.createdAt,
+    isAdmin: !!user.isAdmin,
     seller: user.seller
       ? { storeName: user.seller.storeName, description: user.seller.description, since: user.seller.since, contact: user.seller.contact || '' }
       : null,
@@ -148,6 +149,13 @@ function sellerName(sellerId) {
 function sellerContact(sellerId) {
   const u = db.users.find((x) => x.id === sellerId);
   return (u && u.seller && u.seller.contact) || '';
+}
+
+function isAdminUser(u) {
+  if (!u) return false;
+  if (u.isAdmin) return true;
+  const adminEmail = (process.env.DGS3_ADMIN_EMAIL || '').trim().toLowerCase();
+  return !!adminEmail && u.email === adminEmail;
 }
 
 function publicProduct(p) {
@@ -273,6 +281,19 @@ function seedIfEmpty() {
       },
     };
     db.users.push(seller);
+
+    // admin do dono da loja
+    const adminSalt = crypto.randomBytes(16).toString('hex');
+    db.users.push({
+      id: 'admin-dgs3',
+      name: 'Admin',
+      email: 'admin@dgs3.local',
+      salt: adminSalt,
+      passwordHash: hashPassword('demo1234', adminSalt),
+      createdAt: new Date().toISOString(),
+      seller: null,
+      isAdmin: true,
+    });
 
     const now = new Date().toISOString();
     const samples = [
@@ -571,11 +592,12 @@ async function handleApi(req, res, url) {
 
   // ---- pedidos
   if (method === 'POST' && pathname === '/api/orders') {
-    const user = getAuthUser(req); // opcional (checkout como visitante também funciona)
+    const user = getAuthUser(req);
+    if (!user) return sendError(res, 401, 'Faça login para finalizar o pedido.');
     const body = await readJsonBody(req);
 
-    const buyerName = cleanString(body.buyerName, 120) || (user && user.name) || '';
-    const buyerEmail = cleanString(body.buyerEmail, 200).toLowerCase() || (user && user.email) || '';
+    const buyerName = cleanString(body.buyerName, 120) || user.name || '';
+    const buyerEmail = (cleanString(body.buyerEmail, 200).toLowerCase() || user.email || '');
     const buyerPhone = cleanString(body.buyerPhone, 40);
     const shippingAddress = cleanString(body.shippingAddress, 500);
     const note = cleanString(body.note, 500);
@@ -663,7 +685,7 @@ async function handleApi(req, res, url) {
       id: crypto.randomUUID(),
       orderNumber: 'DGS3-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
       createdAt: new Date().toISOString(),
-      buyerUserId: user ? user.id : null,
+      buyerUserId: user.id,
       buyerName,
       buyerEmail,
       buyerPhone,
@@ -719,11 +741,11 @@ async function handleApi(req, res, url) {
   const orderStatusMatch = pathname.match(/^\/api\/orders\/([^/]+)\/status$/);
   if (method === 'PUT' && orderStatusMatch) {
     const user = getAuthUser(req);
-    if (!user || !user.seller) return sendError(res, 403, 'Apenas vendedores atualizam o status.');
+    if (!user || (!user.seller && !isAdminUser(user))) return sendError(res, 403, 'Apenas vendedores ou admin atualizam o status.');
     const id = decodeURIComponent(orderStatusMatch[1]);
     const order = db.orders.find((o) => o.id === id || o.orderNumber === id);
     if (!order) return sendError(res, 404, 'Pedido não encontrado.');
-    if (!order.items.some((i) => i.sellerId === user.id)) return sendError(res, 403, 'Você não vende itens neste pedido.');
+    if (!isAdminUser(user) && !order.items.some((i) => i.sellerId === user.id)) return sendError(res, 403, 'Você não vende itens neste pedido.');
     const body = await readJsonBody(req);
     const status = cleanString(body.status, 40);
     if (!ORDER_STATUSES.includes(status)) return sendError(res, 400, 'Status inválido.');
@@ -731,6 +753,35 @@ async function handleApi(req, res, url) {
     order.updatedAt = new Date().toISOString();
     saveDb();
     return sendJson(res, 200, { order });
+  }
+
+  // ---- admin (dono da loja)
+  if (pathname.startsWith('/api/admin/')) {
+    const user = getAuthUser(req);
+    if (!isAdminUser(user)) return sendError(res, 403, 'Acesso de admin necessário.');
+
+    if (method === 'GET' && pathname === '/api/admin/me') {
+      return sendJson(res, 200, { user: publicUser(user), isAdmin: true });
+    }
+    if (method === 'GET' && pathname === '/api/admin/orders') {
+      const list = db.orders.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      return sendJson(res, 200, { orders: list, statusLabels: ORDER_STATUS_LABELS });
+    }
+    if (method === 'GET' && pathname === '/api/admin/users') {
+      return sendJson(res, 200, { users: db.users.map(publicUser) });
+    }
+    if (method === 'GET' && pathname === '/api/admin/sellers') {
+      return sendJson(res, 200, { sellers: db.users.filter((u) => u.seller).map(publicUser) });
+    }
+    if (method === 'POST' && pathname === '/api/admin/promote') {
+      const body = await readJsonBody(req);
+      const email = cleanString(body.email, 200).toLowerCase();
+      const target = db.users.find((u) => u.email === email);
+      if (!target) return sendError(res, 404, 'Usuário não encontrado.');
+      target.isAdmin = true;
+      saveDb();
+      return sendJson(res, 200, { user: publicUser(target) });
+    }
   }
 
   return sendError(res, 404, 'Rota da API não encontrada.');

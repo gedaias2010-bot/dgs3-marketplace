@@ -12,9 +12,7 @@
   <div id="navbar"></div>
 
   <main>
-    <section class="hero hero-image">
-      <div id="hero-contact" class="hero-contact"></div>
-    </section>
+    <section class="hero hero-image"></section>
 
     <div class="category-chips" id="chips"></div>
 
@@ -118,23 +116,6 @@
       $('q').addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { state.q = $('q').value.trim(); loadProducts(); }, 250); });
 
       await loadProducts();
-      loadHeroContact();
-    }
-
-    async function loadHeroContact() {
-      try {
-        var data = await Dgs3.api('/api/sellers/seller-demo-dgs3');
-        var contact = data && data.seller && data.seller.contact;
-        var el = document.getElementById('hero-contact');
-        if (el && contact) {
-          el.innerHTML = 'Contato do vendedor: <strong>' + Dgs3.escapeHtml(contact) + '</strong>';
-        }
-        var ig = document.getElementById('hero-contact');
-        if (ig) {
-          ig.innerHTML += (ig.innerHTML ? ' · ' : '') +
-            '<a href="https://www.instagram.com/dgs3_modas?fqnt=bWhlb2MxOXA0bjJ6" target="_blank" rel="noopener noreferrer" style="color:#fff;text-decoration:underline">Instagram @dgs3_modas</a>';
-        }
-      } catch (e) { /* sem contato */ }
     }
 
     document.addEventListener('DOMContentLoaded', function () {

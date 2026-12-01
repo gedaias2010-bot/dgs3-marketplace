@@ -403,3 +403,9 @@ table.data th { background: var(--surface-2); }
 
 /* contato do vendedor no banner */
 .hero.hero-image .hero-contact { margin-top: 12px; font-size: 0.95rem; color: #e6edf3; text-shadow: 0 1px 6px rgba(0,0,0,0.6); }
+
+/* contatos num canto do rodape */
+.footer-flex { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.contacts-corner { text-align: right; margin-left: auto; align-self: flex-end; }
+.contacts-corner .ig-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; }
+.contacts-corner .ig-link img { display: inline-block; vertical-align: middle; }

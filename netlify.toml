@@ -3,7 +3,7 @@
 # Persistência: Netlify Blobs ou banco externo. O app Node completo (Opção A) é mais simples.
 [build]
   publish = "public"
-  command = ""
+  command = "npm install"
 
 [functions]
   directory = "netlify/functions"

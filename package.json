@@ -2,7 +2,7 @@
   "name": "dgs3-marketplace",
   "version": "1.0.0",
   "private": true,
-  "description": "Marketplace de roupas com marca Dgs3 - MVP funcional (Node.js puro, sem dependências).",
+  "description": "Dgs3 marketplace de roupas - MVP. App Node puro (node server.js não exige dependências); @netlify/blobs opcional só para a opção Netlify Functions.",
   "type": "commonjs",
   "main": "server.js",
   "scripts": {
@@ -11,5 +11,8 @@
   "engines": {
     "node": ">=18"
   },
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "optionalDependencies": {
+    "@netlify/blobs": "latest"
+  }
 }

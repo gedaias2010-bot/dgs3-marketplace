@@ -192,7 +192,7 @@
         '</div>' +
         '<div class="contacts-corner">' +
           '<strong>Contatos</strong><br>' +
-          '📞 <a href="tel:+551192533854">(11) 9253-3854</a><br>' +
+          '📞 <a href="tel:+5511925633854">(11) 92563-3854</a><br>' +
           '<a class="ig-link" href="https://www.instagram.com/dgs3_modas?fqnt=bWhlb2MxOXA0bjJ6" target="_blank" rel="noopener noreferrer">' +
             '<img src="/img/instagram-icon.png" alt="Instagram" width="18" height="18">Instagram @dgs3_modas</a>' +
         '</div>' +

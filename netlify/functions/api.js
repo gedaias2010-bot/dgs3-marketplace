@@ -138,7 +138,7 @@ function seedIfEmpty(db) {
     db._seeded = true;
     const salt = crypto.randomBytes(16).toString('hex');
     const sellerId = 'seller-demo-dgs3';
-    db.users.push({ id: sellerId, name: 'Loja Demo', email: 'vendedor@dgs3.local', salt, passwordHash: hashPassword('demo1234', salt), createdAt: new Date().toISOString(), seller: { storeName: 'Loja Demo Dgs3', description: 'Conta de exemplo.', since: new Date().toISOString(), contact: '(11) 9253-3854' } });
+    db.users.push({ id: sellerId, name: 'Loja Demo', email: 'vendedor@dgs3.local', salt, passwordHash: hashPassword('demo1234', salt), createdAt: new Date().toISOString(), seller: { storeName: 'Loja Demo Dgs3', description: 'Conta de exemplo.', since: new Date().toISOString(), contact: '(11) 92563-3854' } });
     const now = new Date().toISOString();
     const samples = [
       { title: 'Moletom com capuz', description: 'Moletom felpado com capuz e bolso canguru.', price: 19999, category: 'infantil', stock: 20, imageUrl: '/img/moletom-capuz.jpeg' },

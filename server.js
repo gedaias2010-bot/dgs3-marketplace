@@ -268,7 +268,7 @@ function seedIfEmpty() {
       seller: {
         storeName: 'Loja Demo Dgs3',
         description: 'Conta de exemplo criada automaticamente para demonstrar o marketplace.',
-        contact: '(11) 9253-3854',
+        contact: '(11) 92563-3854',
         since: new Date().toISOString(),
       },
     };

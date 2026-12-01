@@ -104,7 +104,7 @@ function sellerContact(db, sellerId) { const u = db.users.find((x) => x.id === s
 
 function publicUser(u) {
   if (!u) return null;
-  return { id: u.id, name: u.name, email: u.email, createdAt: u.createdAt, seller: u.seller ? { storeName: u.seller.storeName, description: u.seller.description, since: u.seller.since, contact: u.seller.contact || '' } : null };
+  return { id: u.id, name: u.name, email: u.email, createdAt: u.createdAt, isAdmin: !!u.isAdmin, seller: u.seller ? { storeName: u.seller.storeName, description: u.seller.description, since: u.seller.since, contact: u.seller.contact || '' } : null };
 }
 function publicProduct(db, p) {
   return {
@@ -139,6 +139,8 @@ function seedIfEmpty(db) {
     const salt = crypto.randomBytes(16).toString('hex');
     const sellerId = 'seller-demo-dgs3';
     db.users.push({ id: sellerId, name: 'Loja Demo', email: 'vendedor@dgs3.local', salt, passwordHash: hashPassword('demo1234', salt), createdAt: new Date().toISOString(), seller: { storeName: 'Loja Demo Dgs3', description: 'Conta de exemplo.', since: new Date().toISOString(), contact: '(11) 92563-3854' } });
+    const adminSalt = crypto.randomBytes(16).toString('hex');
+    db.users.push({ id: 'admin-dgs3', name: 'Admin', email: 'admin@dgs3.local', salt: adminSalt, passwordHash: hashPassword('demo1234', adminSalt), createdAt: new Date().toISOString(), seller: null, isAdmin: true });
     const now = new Date().toISOString();
     const samples = [
       { title: 'Moletom com capuz', description: 'Moletom felpado com capuz e bolso canguru.', price: 19999, category: 'infantil', stock: 20, imageUrl: '/img/moletom-capuz.jpeg' },
@@ -161,6 +163,8 @@ function getAuthToken(headers) {
   return alt ? String(alt).trim() : null;
 }
 function getAuthUser(db, token) { if (!token) return null; const s = db.sessions.find((x) => x.token === token); if (!s) return null; return db.users.find((u) => u.id === s.userId) || null; }
+
+function isAdmin(u) { if (!u) return false; if (u.isAdmin) return true; const e = (process.env.DGS3_ADMIN_EMAIL || '').trim().toLowerCase(); return !!e && u.email === e; }
 
 // ---------------- validação ----------------
 function validateProductInput(body, { partial = false } = {}) {
@@ -278,8 +282,9 @@ exports.handler = async (event, context) => {
 
     // ---- pedidos
     if (method === 'POST' && path === '/orders') {
-      const buyerName = cleanString(body.buyerName, 120) || (user && user.name) || '';
-      const buyerEmail = cleanString(body.buyerEmail, 200).toLowerCase() || (user && user.email) || '';
+      if (!user) return err(401, 'Faça login para finalizar o pedido.');
+      const buyerName = cleanString(body.buyerName, 120) || user.name || '';
+      const buyerEmail = cleanString(body.buyerEmail, 200).toLowerCase() || user.email || '';
       const buyerPhone = cleanString(body.buyerPhone, 40); const shippingAddress = cleanString(body.shippingAddress, 500); const note = cleanString(body.note, 500);
       const paymentMethod = cleanString(body.paymentMethod, 40); const shippingMethod = cleanString(body.shippingMethod, 40);
       if (buyerName.length < 2) return err(400, 'Informe o nome de quem está comprando.');
@@ -298,7 +303,7 @@ exports.handler = async (event, context) => {
       if (items.length === 0) return err(400, 'Nenhum item válido.');
       for (const [pid, qty] of stockNeed.entries()) { const product = productById.get(pid); if (!product) continue; product.stock -= qty; product.updatedAt = new Date().toISOString(); }
       const total = items.reduce((s, i) => s + i.price * i.qty, 0);
-      const order = { id: crypto.randomUUID(), orderNumber: 'DGS3-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase(), createdAt: new Date().toISOString(), buyerUserId: user ? user.id : null, buyerName, buyerEmail, buyerPhone, shippingAddress: shippingMethod === 'envio_padrao' ? shippingAddress : '', shippingMethod, paymentMethod, paymentStatus: 'simulado', note, items, total, totalFormatted: formatBRL(total), status: 'confirmado' };
+      const order = { id: crypto.randomUUID(), orderNumber: 'DGS3-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase(), createdAt: new Date().toISOString(), buyerUserId: user.id, buyerName, buyerEmail, buyerPhone, shippingAddress: shippingMethod === 'envio_padrao' ? shippingAddress : '', shippingMethod, paymentMethod, paymentStatus: 'simulado', note, items, total, totalFormatted: formatBRL(total), status: 'confirmado' };
       db.orders.push(order); dirty = true; await persist(); return json(201, { order });
     }
     if (method === 'GET' && path === '/my/orders') { if (!user) return err(401, 'Não autenticado.'); return json(200, { orders: db.orders.filter((o) => o.buyerUserId === user.id || o.buyerEmail === user.email).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)) }); }
@@ -308,10 +313,20 @@ exports.handler = async (event, context) => {
     if (om && method === 'GET') { const id = decodeURIComponent(om[1]); const order = db.orders.find((o) => o.id === id || o.orderNumber === id); if (!order) return err(404, 'Pedido não encontrado.'); const isBuyer = user && (order.buyerUserId === user.id || order.buyerEmail === user.email); const isSeller = user && order.items.some((i) => i.sellerId === user.id); if (!isBuyer && !isSeller) return err(403, 'Sem acesso.'); return json(200, { order }); }
 
     const osm = path.match(/^\/orders\/([^/]+)\/status$/);
-    if (osm && method === 'PUT') { if (!user || !user.seller) return err(403, 'Apenas vendedores.'); const id = decodeURIComponent(osm[1]); const order = db.orders.find((o) => o.id === id || o.orderNumber === id); if (!order) return err(404, 'Pedido não encontrado.'); if (!order.items.some((i) => i.sellerId === user.id)) return err(403, 'Você não vende itens neste pedido.'); const status = cleanString(body.status, 40); if (!ORDER_STATUSES.includes(status)) return err(400, 'Status inválido.'); order.status = status; order.updatedAt = new Date().toISOString(); dirty = true; await persist(); return json(200, { order }); }
+    if (osm && method === 'PUT') { if (!user || (!user.seller && !isAdmin(user))) return err(403, 'Apenas vendedores ou admin.'); const id = decodeURIComponent(osm[1]); const order = db.orders.find((o) => o.id === id || o.orderNumber === id); if (!order) return err(404, 'Pedido não encontrado.'); if (!isAdmin(user) && !order.items.some((i) => i.sellerId === user.id)) return err(403, 'Você não vende itens neste pedido.'); const status = cleanString(body.status, 40); if (!ORDER_STATUSES.includes(status)) return err(400, 'Status inválido.'); order.status = status; order.updatedAt = new Date().toISOString(); dirty = true; await persist(); return json(200, { order }); }
 
     // garante seed persistida mesmo sem escrita explícita
     if (db.users.length && db.products.length) { /* noop */ }
+
+    // ---- admin
+    if (path.startsWith('/admin/')) {
+      if (!isAdmin(user)) return err(403, 'Acesso de admin necessário.');
+      if (method === 'GET' && path === '/admin/me') return json(200, { user: publicUser(user), isAdmin: true });
+      if (method === 'GET' && path === '/admin/orders') return json(200, { orders: db.orders.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), statusLabels: ORDER_STATUS_LABELS });
+      if (method === 'GET' && path === '/admin/users') return json(200, { users: db.users.map(publicUser) });
+      if (method === 'GET' && path === '/admin/sellers') return json(200, { sellers: db.users.filter((u) => u.seller).map(publicUser) });
+      if (method === 'POST' && path === '/admin/promote') { const email = cleanString(body.email, 200).toLowerCase(); const target = db.users.find((u) => u.email === email); if (!target) return err(404, 'Usuário não encontrado.'); target.isAdmin = true; dirty = true; await persist(); return json(200, { user: publicUser(target) }); }
+    }
 
     return err(404, 'Rota da API não encontrada.', { path });
   } catch (e) {

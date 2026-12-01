@@ -134,7 +134,7 @@ function publicUser(user) {
     email: user.email,
     createdAt: user.createdAt,
     seller: user.seller
-      ? { storeName: user.seller.storeName, description: user.seller.description, since: user.seller.since }
+      ? { storeName: user.seller.storeName, description: user.seller.description, since: user.seller.since, contact: user.seller.contact || '' }
       : null,
   };
 }
@@ -145,11 +145,17 @@ function sellerName(sellerId) {
   return (u.seller && u.seller.storeName) || u.name;
 }
 
+function sellerContact(sellerId) {
+  const u = db.users.find((x) => x.id === sellerId);
+  return (u && u.seller && u.seller.contact) || '';
+}
+
 function publicProduct(p) {
   return {
     id: p.id,
     sellerId: p.sellerId,
     sellerName: sellerName(p.sellerId),
+    sellerContact: sellerContact(p.sellerId),
     title: p.title,
     description: p.description,
     price: p.price, // em centavos
@@ -262,6 +268,7 @@ function seedIfEmpty() {
       seller: {
         storeName: 'Loja Demo Dgs3',
         description: 'Conta de exemplo criada automaticamente para demonstrar o marketplace.',
+        contact: '(11) 9253-3854',
         since: new Date().toISOString(),
       },
     };
@@ -461,7 +468,8 @@ async function handleApi(req, res, url) {
     const storeName = cleanString(body.storeName, 120);
     const description = cleanString(body.description, 2000);
     if (storeName.length < 2) return sendError(res, 400, 'Informe o nome da sua loja (mínimo 2 caracteres).');
-    user.seller = { storeName, description, since: new Date().toISOString() };
+    const contact = cleanString(body.contact, 200);
+    user.seller = { storeName, description, since: new Date().toISOString(), contact };
     saveDb();
     return sendJson(res, 200, { user: publicUser(user) });
   }

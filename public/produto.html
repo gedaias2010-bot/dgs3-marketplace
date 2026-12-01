@@ -52,7 +52,9 @@
               '<button class="btn btn-accent" id="add-cart" ' + (product.stock <= 0 ? 'disabled' : '') + '>Adicionar ao carrinho</button>' +
               '<button class="btn btn-primary" id="buy-now" ' + (product.stock <= 0 ? 'disabled' : '') + '>Comprar agora</button>' +
             '</div>' +
-            '<div class="seller-box"><strong>Vendido por:</strong> ' + Dgs3.escapeHtml(product.sellerName) + '</div>' +
+            '<div class="seller-box"><strong>Vendido por:</strong> ' + Dgs3.escapeHtml(product.sellerName) +
+              (product.sellerContact ? '<br>Contato do vendedor: <strong>' + Dgs3.escapeHtml(product.sellerContact) + '</strong>' : '') +
+            '</div>' +
           '</div>' +
         '</div>' +
         (product.description

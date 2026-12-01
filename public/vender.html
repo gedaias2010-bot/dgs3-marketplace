@@ -52,6 +52,7 @@
           '<div id="seller-msg"></div>' +
           '<div class="field"><label for="storeName">Nome da sua loja/marca *</label><input type="text" id="storeName" required minlength="2" placeholder="Ex.: ' + esc(me.name) + '"></div>' +
           '<div class="field"><label for="storeDesc">Descrição da loja</label><textarea id="storeDesc" placeholder="Conte um pouco sobre sua marca, tamanhos, estilo..."></textarea></div>' +
+          '<div class="field"><label for="storeContact">Contato do vendedor (telefone/WhatsApp)</label><input type="text" id="storeContact" placeholder="(11) 9253-3854"></div>' +
           '<button class="btn btn-primary" type="submit">Criar minha loja</button>' +
         '</form>';
       document.getElementById('seller-form').addEventListener('submit', async function (ev) {
@@ -60,6 +61,7 @@
           var data = await Dgs3.api('/api/me/seller', { method: 'POST', body: {
             storeName: document.getElementById('storeName').value.trim(),
             description: document.getElementById('storeDesc').value.trim(),
+            contact: document.getElementById('storeContact').value.trim(),
           }});
           me = data.user; Dgs3.setUser(me); Dgs3.renderNavbar();
           renderSeller();
